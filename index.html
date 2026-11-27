@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lumina-Shift — Zero-Gravity Light Weaver</title>
+<style>
+  :root { --ink: #dfe6ff; --dim: #8b95c9; --line: rgba(130,150,255,.22); --glow: #7fa0ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #05050a; overflow: hidden; color: var(--ink);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; user-select: none; }
+  #game { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: none; }
+  .vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(2,2,8,.75) 100%); }
+
+  .hud { position: fixed; pointer-events: none; opacity: 0; transition: opacity .8s; }
+  body.playing .hud { opacity: 1; }
+  #zonebox { top: 22px; left: 26px; max-width: min(460px, 46vw); }
+  #zonesub { font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: var(--dim); }
+  #zone { font-size: 21px; font-weight: 300; letter-spacing: .16em; text-transform: uppercase; margin: 3px 0 10px;
+    text-shadow: 0 0 18px rgba(127,160,255,.6); }
+  #hint { font-size: 14px; line-height: 1.55; color: #c3cbf2; padding: 10px 14px; border-left: 2px solid var(--glow);
+    background: linear-gradient(90deg, rgba(20,24,60,.55), rgba(20,24,60,0)); text-wrap: pretty; }
+  #mapbox { top: 22px; right: 26px; padding: 8px; border: 1px solid var(--line); background: rgba(6,7,18,.6); border-radius: 4px; }
+  #minimap { display: block; width: 168px; height: auto; image-rendering: pixelated; }
+  #stats { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 11px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #stats b { color: var(--ink); font-weight: 600; }
+  #stats span { display: flex; justify-content: space-between; }
+  #keys { bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 11px; letter-spacing: .12em;
+    text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  #keys kbd { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 2px 6px; margin: 0 3px 0 12px;
+    background: rgba(14,16,40,.7); }
+
+  #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; opacity: 0; }
+  #banner.show { animation: banner 3.6s ease-out forwards; }
+  #banner small { display: block; font-size: 12px; letter-spacing: .5em; text-transform: uppercase; color: var(--dim); margin-bottom: 10px; }
+  #banner span { font-size: clamp(26px, 4.4vw, 54px); font-weight: 200; letter-spacing: .3em; text-transform: uppercase;
+    text-shadow: 0 0 30px rgba(127,160,255,.8); }
+  @keyframes banner { 0% { opacity: 0; letter-spacing: .1em; transform: translateY(8px); } 18% { opacity: 1; }
+    70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+    background: radial-gradient(ellipse at center, rgba(8,8,26,.55), rgba(3,3,9,.93)); transition: opacity .9s; }
+  .overlay.hidden { opacity: 0; pointer-events: none; }
+  .overlay h1 { margin: 0; font-weight: 200; font-size: clamp(38px, 8vw, 96px); letter-spacing: .26em; text-indent: .26em;
+    background: linear-gradient(90deg, #ff3d5e, #ffe24a, #3dff8e, #45f7ff, #4d84ff, #ff4dfc); -webkit-background-clip: text;
+    background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(120,150,255,.45)); }
+  .overlay h2 { margin: 12px 0 34px; font-weight: 300; font-size: 14px; letter-spacing: .5em; text-indent: .5em; text-transform: uppercase; color: var(--dim); }
+  .overlay p { max-width: 560px; margin: 0 auto 30px; line-height: 1.7; color: #b9c2ee; font-size: 15px; text-wrap: pretty; }
+  .grid { display: grid; grid-template-columns: auto auto; gap: 8px 22px; justify-content: center; margin: 0 auto 36px;
+    font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); text-align: left; }
+  .grid b { color: var(--ink); font-weight: 600; text-align: right; }
+  button { font: inherit; font-size: 13px; letter-spacing: .4em; text-indent: .4em; text-transform: uppercase; color: var(--ink);
+    padding: 15px 38px; background: rgba(40,50,130,.25); border: 1px solid rgba(140,160,255,.6); border-radius: 2px; cursor: pointer;
+    box-shadow: 0 0 26px rgba(90,120,255,.25), inset 0 0 18px rgba(90,120,255,.15); transition: all .25s; }
+  button:hover { background: rgba(70,90,200,.4); box-shadow: 0 0 40px rgba(110,140,255,.55), inset 0 0 22px rgba(110,140,255,.3); }
+  .big { font-size: 34px; font-weight: 200; letter-spacing: .1em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #toast { left: 26px; bottom: 64px; width: min(380px, 80vw); padding: 14px 18px 16px; border: 1px solid rgba(140,200,255,.45);
+    background: linear-gradient(135deg, rgba(14,22,52,.92), rgba(10,10,30,.88)); border-radius: 4px;
+    box-shadow: 0 0 30px rgba(90,150,255,.25); transform: translateY(16px); opacity: 0; transition: opacity .5s, transform .5s; }
+  body.playing #toast.show { opacity: 1; transform: none; }
+  #toast small, .codex-head small { display: block; font-size: 10px; letter-spacing: .34em; text-transform: uppercase; color: #8fd6ff; margin-bottom: 6px; }
+  #toast b { display: block; font-size: 17px; font-weight: 500; letter-spacing: .06em; }
+  #toast i, .entry i { display: block; margin: 6px 0 8px; font: italic 16px/1.3 Georgia, 'Times New Roman', serif; color: #ffe9a8; }
+  #toast p { margin: 0; font-size: 13px; line-height: 1.55; color: #b9c2ee; text-wrap: pretty; }
+  #codex { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(3,3,10,.95); transition: opacity .3s; z-index: 5; }
+  body.codex-open .hud { opacity: 0 !important; }
+  #codex.hidden { opacity: 0; pointer-events: none; }
+  .codex-panel { width: min(900px, 100%); max-height: 86vh; overflow: auto; }
+  .codex-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+  .codex-head h3 { margin: 0; font-weight: 200; font-size: 26px; letter-spacing: .3em; text-transform: uppercase; }
+  .codex-head span { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); }
+  #codex-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .entry { padding: 14px 16px; border: 1px solid var(--line); background: rgba(12,16,40,.7); border-radius: 4px; }
+  .entry b { font-size: 14px; font-weight: 600; letter-spacing: .06em; }
+  .entry p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #aeb8e6; text-wrap: pretty; }
+  .entry.locked { opacity: .4; }
+  .btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  #start:not(:only-child) { background: transparent; box-shadow: none; border-color: rgba(140,160,255,.35); color: var(--dim); }
+  #notice { position: fixed; top: 22px; left: 50%; transform: translate(-50%, -10px); padding: 9px 18px; font-size: 12px;
+    letter-spacing: .22em; text-transform: uppercase; color: #d9ffe9; border: 1px solid rgba(110,255,180,.5); border-radius: 999px;
+    background: rgba(8,30,24,.8); box-shadow: 0 0 24px rgba(80,255,170,.25); opacity: 0; pointer-events: none; transition: opacity .4s, transform .4s; white-space: nowrap; }
+  #notice.show { opacity: 1; transform: translate(-50%, 0); }
+  #restart { position: fixed; left: 50%; bottom: 64px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px 8px 8px; border: 1px solid var(--line); border-radius: 999px; background: rgba(6,7,18,.85);
+    font-size: 12px; letter-spacing: .16em; text-transform: uppercase; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #restart.show { opacity: 1; }
+  #restart i { width: 26px; height: 26px; border-radius: 50%;
+    background: conic-gradient(#9fd8ff calc(var(--p) * 360deg), rgba(140,160,255,.18) 0);
+    -webkit-mask: radial-gradient(circle, transparent 8px, #000 9px); mask: radial-gradient(circle, transparent 8px, #000 9px); }
+  #restart { --p: 0; }
+  @media (max-width: 720px) { #keys { display: none; } #minimap { width: 120px; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="vignette"></div>
+
+<div id="zonebox" class="hud"><div id="zonesub"></div><div id="zone"></div><div id="hint"></div></div>
+<div id="mapbox" class="hud">
+  <canvas id="minimap" width="210" height="138"></canvas>
+  <div id="stats"><span>Gates <b id="st-gate">0/0</b></span><span>Shards <b id="st-shard">0/0</b></span><span>Codex <b id="st-codex">0/0</b></span></div>
+</div>
+<div id="keys" class="hud"><kbd>WASD</kbd>drift<kbd>Mouse</kbd>aim &amp; weave<kbd>Q</kbd><kbd>E</kbd>turn mirror<kbd>Shift</kbd>slow thrust<kbd>Space</kbd>anchor<kbd>C</kbd>codex<kbd>R</kbd>hold: checkpoint<kbd>M</kbd>sound</div>
+<div id="toast" class="hud"><small>New codex entry · press C</small><b></b><i></i><p></p></div>
+<div id="codex" class="hidden"><div class="codex-panel">
+  <div class="codex-head"><div><small>The weaver's notes</small><h3>Codex</h3></div><span>C or Esc to close</span></div>
+  <div id="codex-list"></div>
+</div></div>
+<div id="notice"></div>
+<div id="restart"><i></i><span></span></div>
+<div id="banner"><small></small><span></span></div>
+
+<div id="title" class="overlay">
+  <div>
+    <h1>LUMINA·SHIFT</h1>
+    <h2>Zero-gravity light weaver</h2>
+    <p>The quantum core has been dark for an age. You are the last weaver — a mote of light adrift in its machinery.
+       Reflect it, refract it, scatter, polarize and diffract it — nine sectors of real optics stand between you and the way home.</p>
+    <div class="grid">
+      <b>W A S D</b><span>Thrusters — you keep drifting</span>
+      <b>Mouse</b><span>Aim · hold left button to weave light</span>
+      <b>Q / E · Wheel</b><span>Turn the nearest mirror</span>
+      <b>Shift</b><span>Slow thrust — glide gently into place</span>
+      <b>Space</b><span>Anchor — stop dead and hold still</span>
+      <b>C</b><span>Open the codex of light</span>
+      <b>R (hold)</b><span>Back to the last checkpoint</span>
+    </div>
+    <div class="btns"><button id="continue" hidden>Continue</button><button id="start">Awaken</button></div>
+  </div>
+</div>
+
+<div id="win" class="overlay hidden">
+  <div>
+    <h1>CORE AWAKE</h1>
+    <h2>The light remembers you</h2>
+    <div class="grid">
+      <b class="big" id="win-time">0:00</b><span style="align-self:center">Time adrift</span>
+      <b class="big" id="win-shards">0/9</b><span style="align-self:center">Echo shards recovered</span>
+      <b class="big" id="win-codex">0/11</b><span style="align-self:center">Laws of light recorded</span>
+    </div>
+    <button id="again">Drift again</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
